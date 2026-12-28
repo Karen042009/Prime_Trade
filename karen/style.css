@@ -22,20 +22,20 @@ body{
   background:#07080c;
 }
 
-/* Full-screen crisp background image across 100% of the viewport */
+/* Full-screen crisp HD 16:9 background image across 100% of the viewport */
 .bg-art{
   position:fixed;
   inset:0;
   z-index:0;
   pointer-events:none;
-  background:#07080c url("/assets/prime-trade.png") center center / cover no-repeat;
+  background:#07080c url("/assets/prime-trade-bg.jpg") center center / cover no-repeat;
   transform:translateZ(0);
 }
 .bg-art::after{
   content:"";
   position:absolute;
   inset:0;
-  background:radial-gradient(ellipse at 50% 42%, rgba(0,0,0,.04) 0%, rgba(0,0,0,.32) 100%);
+  background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.02) 0%, rgba(0,0,0,.22) 100%);
 }
 
 /* Transparent layout column above the full-screen background */
