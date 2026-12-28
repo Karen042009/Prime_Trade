@@ -4,8 +4,8 @@
   --gold-bright:#ffe39c;
   --green:#3be395;
   --red:#ff6b6b;
-  --card:rgba(13,18,28,.82);
-  --card-deep:rgba(9,13,22,.88);
+  --card:rgba(12,17,27,.78);
+  --card-deep:rgba(8,12,21,.84);
   --line:rgba(255,255,255,.14);
   --line-gold:rgba(242,196,100,.34);
   --muted:#c4cede;
@@ -22,31 +22,35 @@ body{
   background:#07080c;
 }
 
-/* Full-screen crisp HD 16:9 background image across 100% of the viewport */
+/* Full-screen crisp HD 16:9 background framed so Lion (left) & Bull/Bear (right) stay visible around the cards */
 .bg-art{
   position:fixed;
   inset:0;
   z-index:0;
   pointer-events:none;
-  background:#07080c url("/assets/prime-trade-bg.jpg") center center / cover no-repeat;
+  background-color:#07080c;
+  background-image:url("/assets/prime-trade-bg.jpg");
+  background-repeat:no-repeat;
+  background-position:center 38%;
+  background-size:max(146vw, 250vh) auto;
   transform:translateZ(0);
 }
 .bg-art::after{
   content:"";
   position:absolute;
   inset:0;
-  background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.02) 0%, rgba(0,0,0,.22) 100%);
+  background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.02) 0%, rgba(0,0,0,.2) 100%);
 }
 
 /* Transparent layout column above the full-screen background */
 main{
   position:relative;
   z-index:1;
-  max-width:680px;
+  max-width:600px;
   margin:0 auto;
   display:flex;
   flex-direction:column;
-  gap:16px;
+  gap:15px;
   background:transparent;
   border:0;
   padding:0;
@@ -247,6 +251,9 @@ input{
   direction:ltr;
   unicode-bidi:isolate;
 }
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type="number"]{-moz-appearance:textfield;appearance:textfield}
 input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 2px rgba(242,196,100,.22)}
 
 .summary{
@@ -562,6 +569,18 @@ p:empty{display:none}
 .row-clear:hover{color:var(--red);border-color:rgba(255,107,107,.45);background:rgba(255,107,107,.12)}
 td:nth-child(3){white-space:nowrap}
 
+@media(max-width:1440px){
+  .bg-art{
+    background-position:center 38%;
+    background-size:max(156vw, 240vh) auto;
+  }
+}
+@media(max-width:1024px){
+  .bg-art{
+    background-position:center center;
+    background-size:cover;
+  }
+}
 @media(max-width:700px){
   .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
   .summary{grid-template-columns:repeat(2,minmax(0,1fr))}
