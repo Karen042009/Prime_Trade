@@ -22,14 +22,21 @@ body{
   background:#07080c;
 }
 
-/* Full-screen crisp HD 16:9 background (Lion on far left, Bull & Bear on far right, clean center) */
+/* Responsive full-screen background:
+   - Mobile / narrow screens (< 960px): original square Prime Trade artwork (centered composition)
+   - Desktop / wide tablet (>= 960px): 16:9 HD Smart Sweep / Smart Money widescreen artwork */
 .bg-art{
   position:fixed;
   inset:0;
   z-index:0;
   pointer-events:none;
-  background:#07080c url("/assets/prime-trade-bg.jpg") center center / cover no-repeat;
+  background:#07080c url("/assets/prime-trade.png") center center / cover no-repeat;
   transform:translateZ(0);
+}
+@media(min-width:960px){
+  .bg-art{
+    background-image:url("/assets/prime-trade-bg.jpg");
+  }
 }
 .bg-art::after{
   content:"";
