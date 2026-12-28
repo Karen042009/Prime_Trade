@@ -14,6 +14,93 @@ const signedMoney = value => {
 const draftKey = 'primeTradeJournal.v1';
 const dagonKey = 'primeTradeDagon.v1';
 const langKey = 'primeTradeLang.v1';
+const cookieName = 'pt_state_v1';
+
+// Compact Cookie + URL-hash encoding (safe across all browsers, <400 bytes)
+function encodeCompact(p, d, lang) {
+  const vals = {};
+  p.actual.forEach((v, i) => { if (v !== null) vals[i + 1] = v; });
+  const payload = {
+    a: p.amount,
+    r: p.rate,
+    c: p.completed,
+    v: vals,
+    bs: d.baseStake,
+    po: d.payout,
+    m: d.mult,
+    ad: d.activeDay,
+    st: d.step,
+    l: lang
+  };
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeCompact(token) {
+  if (!token || typeof token !== 'string' || token.length > 3600) return null;
+  try {
+    const b64 = token.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+    const bin = atob(b64 + pad);
+    const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    if (!data || typeof data !== 'object') return null;
+
+    const actual = Array(DAYS).fill(null);
+    if (data.v && typeof data.v === 'object') {
+      for (let i = 1; i <= DAYS; i++) {
+        const val = data.v[i] ?? data.v[String(i)];
+        if (typeof val === 'number' && validMoney(val)) actual[i - 1] = val;
+      }
+    }
+    const completed = Array.isArray(data.c)
+      ? [...new Set(data.c.filter(n => Number.isInteger(n) && n >= 1 && n <= DAYS))]
+      : [];
+    const candidatePlan = {
+      name: '',
+      amount: Number(data.a),
+      rate: Number(data.r),
+      actual,
+      completed
+    };
+    if (!validPlan(candidatePlan)) return null;
+
+    return {
+      plan: candidatePlan,
+      dagon: {
+        baseStake: validMoney(Number(data.bs)) && Number(data.bs) > 0 ? Number(data.bs) : 2,
+        payout: Number.isFinite(Number(data.po)) && Number(data.po) >= 1 && Number(data.po) <= 100 ? Number(data.po) : 92,
+        mult: Number.isFinite(Number(data.m)) && Number(data.m) >= 1.1 && Number(data.m) <= 10 ? Number(data.m) : 2.1,
+        activeDay: Number.isInteger(data.ad) && data.ad >= 1 && data.ad <= DAYS ? data.ad : 1,
+        step: Number.isInteger(data.st) && data.st >= 0 && data.st <= DAGON_STEPS ? data.st : 0,
+        trades: Array.from({length: DAYS}, () => [])
+      },
+      lang: typeof data.l === 'string' && TRANSLATIONS[data.l] ? data.l : null
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCookie(token) {
+  try {
+    if (!token || token.length > 3500) return;
+    document.cookie = `${cookieName}=${token}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch { /* Ignore cookie errors */ }
+}
+
+function readCookie() {
+  try {
+    const prefix = cookieName + '=';
+    const part = document.cookie.split('; ').find(row => row.startsWith(prefix));
+    return part ? part.slice(prefix.length) : null;
+  } catch {
+    return null;
+  }
+}
 
 let currentLang = 'ru';
 try {
@@ -34,30 +121,68 @@ let dagon = {
   trades: Array.from({length:DAYS}, () => [])
 };
 
-try {
-  const stored = JSON.parse(localStorage.getItem(draftKey));
-  if (validPlan(stored)) plan = stored;
-  else {
-    const legacy = JSON.parse(localStorage.getItem('primeCalculatorCompleted') || '[]');
-    if (Array.isArray(legacy)) {
-      plan.completed = [...new Set(legacy.filter(n => Number.isInteger(n) && n >= 1 && n <= DAYS))];
-    }
-  }
-} catch { /* Keep default plan */ }
+let restoredFromHash = false;
 
-try {
-  const storedD = JSON.parse(localStorage.getItem(dagonKey));
-  if (storedD && typeof storedD === 'object') {
-    if (validMoney(storedD.baseStake) && storedD.baseStake > 0) dagon.baseStake = storedD.baseStake;
-    if (Number.isFinite(storedD.payout) && storedD.payout >= 1 && storedD.payout <= 100) dagon.payout = storedD.payout;
-    if (Number.isFinite(storedD.mult) && storedD.mult >= 1.1 && storedD.mult <= 10) dagon.mult = storedD.mult;
-    if (Number.isInteger(storedD.activeDay) && storedD.activeDay >= 1 && storedD.activeDay <= DAYS) dagon.activeDay = storedD.activeDay;
-    if (Number.isInteger(storedD.step) && storedD.step >= 0 && storedD.step <= DAGON_STEPS) dagon.step = storedD.step;
-    if (Array.isArray(storedD.trades) && storedD.trades.length === DAYS) {
-      dagon.trades = storedD.trades.map(list => Array.isArray(list) ? list.filter(t => t && (t.type === 'win' || t.type === 'loss') && Number.isFinite(t.delta)) : []);
+// 1. Check personal link hash (#p=...) first
+if (location.hash.startsWith('#p=')) {
+  const decoded = decodeCompact(location.hash.slice(3));
+  if (decoded) {
+    plan = decoded.plan;
+    dagon = decoded.dagon;
+    if (decoded.lang) currentLang = decoded.lang;
+    restoredFromHash = true;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch { /* Ignore */ }
+  }
+}
+
+// 2. Otherwise load from localStorage, falling back to Cookie backup
+if (!restoredFromHash) {
+  let loadedLocal = false;
+  try {
+    const stored = JSON.parse(localStorage.getItem(draftKey));
+    if (validPlan(stored)) {
+      plan = stored;
+      loadedLocal = true;
+    } else {
+      const legacy = JSON.parse(localStorage.getItem('primeCalculatorCompleted') || '[]');
+      if (Array.isArray(legacy) && legacy.length) {
+        plan.completed = [...new Set(legacy.filter(n => Number.isInteger(n) && n >= 1 && n <= DAYS))];
+      }
+    }
+  } catch { /* Ignore */ }
+
+  try {
+    const storedD = JSON.parse(localStorage.getItem(dagonKey));
+    if (storedD && typeof storedD === 'object') {
+      if (validMoney(storedD.baseStake) && storedD.baseStake > 0) dagon.baseStake = storedD.baseStake;
+      if (Number.isFinite(storedD.payout) && storedD.payout >= 1 && storedD.payout <= 100) dagon.payout = storedD.payout;
+      if (Number.isFinite(storedD.mult) && storedD.mult >= 1.1 && storedD.mult <= 10) dagon.mult = storedD.mult;
+      if (Number.isInteger(storedD.activeDay) && storedD.activeDay >= 1 && storedD.activeDay <= DAYS) dagon.activeDay = storedD.activeDay;
+      if (Number.isInteger(storedD.step) && storedD.step >= 0 && storedD.step <= DAGON_STEPS) dagon.step = storedD.step;
+      if (Array.isArray(storedD.trades) && storedD.trades.length === DAYS) {
+        dagon.trades = storedD.trades.map(list => Array.isArray(list) ? list.filter(t => t && (t.type === 'win' || t.type === 'loss') && Number.isFinite(t.delta)) : []);
+      }
+    }
+  } catch { /* Ignore */ }
+
+  if (!loadedLocal) {
+    const fromCookie = decodeCompact(readCookie());
+    if (fromCookie) {
+      plan = fromCookie.plan;
+      dagon = fromCookie.dagon;
+      if (fromCookie.lang) currentLang = fromCookie.lang;
     }
   }
-} catch { /* Keep default dagon state */ }
+}
+
+function persistAll() {
+  try {
+    localStorage.setItem(draftKey, JSON.stringify(plan));
+    localStorage.setItem(dagonKey, JSON.stringify(dagon));
+    localStorage.setItem(langKey, currentLang);
+  } catch { /* Continue to cookie backup */ }
+  writeCookie(encodeCompact(plan, dagon, currentLang));
+}
 
 const langBtn = el('langBtn');
 const langMenu = el('langMenu');
@@ -145,13 +270,11 @@ function applyStaticTranslations() {
 function setLanguage(code) {
   if (!TRANSLATIONS[code]) return;
   currentLang = code;
-  try { localStorage.setItem(langKey, code); } catch { /* Ignore */ }
   stopNotice = '';
   applyStaticTranslations();
   update();
 }
 
-// Advance to the next uncompleted day AFTER fromDay (only wrapping if none left after it)
 function nextUncompletedAfter(fromDay, completedSet) {
   for (let d = fromDay + 1; d <= DAYS; d++) {
     if (!completedSet.has(d)) return d;
@@ -160,12 +283,6 @@ function nextUncompletedAfter(fromDay, completedSet) {
     if (!completedSet.has(d)) return d;
   }
   return fromDay;
-}
-
-function saveDagon() {
-  try {
-    localStorage.setItem(dagonKey, JSON.stringify(dagon));
-  } catch { /* Ignore storage errors */ }
 }
 
 const fields = Array.from({length:DAYS}, (_, i) => {
@@ -198,7 +315,6 @@ const fields = Array.from({length:DAYS}, (_, i) => {
     dagon.step = 0;
     stopNotice = '';
     dagon.activeDay = day;
-    saveDagon();
     update();
   };
 
@@ -206,7 +322,6 @@ const fields = Array.from({length:DAYS}, (_, i) => {
     if (dagon.activeDay !== day) {
       dagon.activeDay = day;
       dagon.step = 0;
-      saveDagon();
       update();
     }
   });
@@ -218,7 +333,6 @@ const fields = Array.from({length:DAYS}, (_, i) => {
       dagon.activeDay = nextDay;
       dagon.step = 0;
       stopNotice = '';
-      saveDagon();
       update();
       if (nextDay !== day) {
         fields[nextDay - 1].row.scrollIntoView({block:'nearest', behavior:'smooth'});
@@ -227,7 +341,6 @@ const fields = Array.from({length:DAYS}, (_, i) => {
       dagon.activeDay = day;
       dagon.step = 0;
       stopNotice = '';
-      saveDagon();
       update();
       fields[day - 1].row.scrollIntoView({block:'nearest', behavior:'smooth'});
     }
@@ -240,7 +353,6 @@ const fields = Array.from({length:DAYS}, (_, i) => {
     else if (raw.startsWith('-') || raw.startsWith('−')) input.value = raw.slice(1);
     else input.value = '-' + raw.replace(/^\+/, '');
     dagon.activeDay = day;
-    saveDagon();
     input.focus();
     update();
   };
@@ -251,7 +363,6 @@ const fields = Array.from({length:DAYS}, (_, i) => {
 function setActiveDay(day, scrollAndFocus) {
   dagon.activeDay = day;
   dagon.step = 0;
-  saveDagon();
   update();
   if (scrollAndFocus) {
     const targetRow = fields[day - 1];
@@ -322,7 +433,7 @@ function renderDagonPanel() {
     card.onclick = () => {
       dagon.step = s.index;
       stopNotice = '';
-      saveDagon();
+      persistAll();
       renderDagonPanel();
     };
     ladderEl.append(card);
@@ -392,7 +503,8 @@ function renderDagonPanel() {
 }
 
 function displayPlan() {
-  for (const key of ['name', 'amount', 'rate']) el(key).value = plan[key];
+  el('amount').value = plan.amount;
+  el('rate').value = plan.rate;
   el('baseStake').value = dagon.baseStake;
   el('payout').value = dagon.payout;
   el('mult').value = dagon.mult;
@@ -424,7 +536,7 @@ function update() {
 
   const completed = fields.flatMap(({check}, i) => check.checked ? [i + 1] : []);
   const next = {
-    name: el('name').value,
+    name: '',
     amount: el('amount').valueAsNumber,
     rate: el('rate').valueAsNumber,
     actual,
@@ -436,7 +548,6 @@ function update() {
     dagon.baseStake = dParams.baseStake;
     dagon.payout = dParams.payout;
     dagon.mult = dParams.mult;
-    saveDagon();
   }
 
   const valid = validPlan(next) && !document.querySelector('main input:invalid');
@@ -481,8 +592,7 @@ function update() {
   el('progress').textContent = t.progressText(completed.length, DAYS);
 
   el('download').disabled = !valid;
-  el('save').disabled = saving || !valid || !next.name.trim() || !actual.some(n => n !== null);
-  el('status').textContent = '';
+  el('btnCopyLink').disabled = !valid;
 
   renderDagonPanel();
 
@@ -491,12 +601,8 @@ function update() {
     return;
   }
   plan = next;
-  try {
-    localStorage.setItem(draftKey, JSON.stringify(plan));
-    el('local').textContent = '';
-  } catch {
-    el('local').textContent = t.draftStorageError;
-  }
+  el('local').textContent = '';
+  persistAll();
 }
 
 function recordDagonTrade(type) {
@@ -523,7 +629,6 @@ function recordDagonTrade(type) {
     dagon.step = 0;
     stopNotice = T().stopSeries;
   }
-  saveDagon();
   update();
 }
 
@@ -539,14 +644,13 @@ el('btnUndo').onclick = () => {
   fields[idx].input.value = dagon.trades[idx].length === 0 && nextVal === 0 ? '' : nextVal.toFixed(2);
   dagon.step = Number.isInteger(last.prevStep) ? last.prevStep : 0;
   stopNotice = '';
-  saveDagon();
   update();
 };
 
 el('btnResetStep').onclick = () => {
   dagon.step = 0;
   stopNotice = '';
-  saveDagon();
+  persistAll();
   renderDagonPanel();
 };
 
@@ -586,7 +690,6 @@ el('btnClearDay').onclick = () => {
   stopNotice = '';
   fields[idx].input.value = '';
   fields[idx].check.checked = false;
-  saveDagon();
   update();
 };
 
@@ -620,25 +723,60 @@ el('fitStake').onclick = () => {
   update();
 };
 
-let saving = false;
 displayPlan();
-el('rows').addEventListener('input', e => {
-  if (e.target.type === 'checkbox') return;
-  update();
-});
-for (const id of ['amount', 'rate', 'name', 'baseStake', 'payout', 'mult']) {
-  el(id).addEventListener('input', update);
+if (restoredFromHash) {
+  el('status').textContent = T().linkRestored;
 }
 
-function download(data, name) {
+el('rows').addEventListener('input', e => {
+  if (e.target.type === 'checkbox') return;
+  el('status').textContent = '';
+  update();
+});
+for (const id of ['amount', 'rate', 'baseStake', 'payout', 'mult']) {
+  el(id).addEventListener('input', () => {
+    el('status').textContent = '';
+    update();
+  });
+}
+
+// Copy personal link (encodes exact progress into #p= hash)
+el('btnCopyLink').onclick = async () => {
+  if (!lastValid) return;
+  const token = encodeCompact(plan, dagon, currentLang);
+  const url = `${location.origin}${location.pathname}#p=${token}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    el('status').textContent = T().linkCopied;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.append(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      el('status').textContent = T().linkCopied;
+    } catch {
+      el('status').textContent = T().copyFailed;
+    }
+  }
+};
+
+// JSON backup/restore
+function download(data, filename) {
   const link = document.createElement('a');
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}));
   link.href = url;
-  link.download = name;
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
 el('download').onclick = () => download({version:1, ...plan}, 'prime-trade.json');
+
 el('import').onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;
@@ -649,7 +787,6 @@ el('import').onchange = async event => {
     plan = data;
     dagon.trades = Array.from({length:DAYS}, () => []);
     dagon.step = 0;
-    saveDagon();
     displayPlan();
     el('status').textContent = T().restored;
   } catch {
@@ -657,66 +794,3 @@ el('import').onchange = async event => {
   }
   event.target.value = '';
 };
-
-async function api(url, options) {
-  const res = await fetch(url, {...options, signal:AbortSignal.timeout(20000)});
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Error(data.error || T().archiveUnavailable);
-  return data;
-}
-
-el('save').onclick = async () => {
-  saving = true;
-  el('save').disabled = true;
-  el('status').textContent = T().saving;
-  let message;
-  try {
-    await api('/api/results', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(plan)});
-    message = T().savedArchive;
-  } catch (error) {
-    message = error.message;
-  }
-  saving = false;
-  update();
-  el('status').textContent = message;
-};
-
-let cursor = null;
-async function loadArchive(append) {
-  const t = T();
-  const locale = langMeta().locale;
-  el('load').disabled = el('more').disabled = true;
-  if (!append) {
-    el('archive').replaceChildren();
-    el('more').hidden = true;
-    cursor = null;
-  }
-  try {
-    const page = await api('/api/results' + (append ? '?cursor=' + encodeURIComponent(cursor) : ''), {
-      headers:{Authorization:'Bearer ' + el('key').value}
-    });
-    for (const record of page.records) {
-      const item = document.createElement('details');
-      const title = document.createElement('summary');
-      title.textContent = record.name + ' · ' + new Date(record.savedAt).toLocaleString(locale);
-      const entries = document.createElement('p');
-      entries.textContent = record.actual
-        .flatMap((n, i) => n === null ? [] : [t.day(i + 1) + ' — ' + signedMoney(n)])
-        .join(' / ');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = t.btnDownload;
-      button.onclick = () => download(record, 'prime-trade-result.json');
-      item.append(title, entries, button);
-      el('archive').append(item);
-    }
-    cursor = page.cursor;
-    el('more').hidden = !cursor;
-    el('archiveStatus').textContent = el('archive').childElementCount ? '' : t.noSavedRecords;
-  } catch (error) {
-    el('archiveStatus').textContent = error.message;
-  }
-  el('load').disabled = el('more').disabled = false;
-}
-el('load').onclick = () => loadArchive(false);
-el('more').onclick = () => loadArchive(true);

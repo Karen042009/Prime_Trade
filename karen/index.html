@@ -124,31 +124,24 @@
     </div>
   </section>
 
-  <section>
-    <h2 data-i18n="saveTitle">Сохранить результаты</h2>
-    <p data-i18n="saveHint">Отправьте текущую версию дневника в общий архив для администратора.</p>
-    <label><span data-i18n="lblName">Имя участника</span>
-      <input id="name" maxlength="60" autocomplete="nickname">
-    </label>
-    <div class="actions">
-      <button type="button" id="save" data-i18n="btnSave">Сохранить в архив</button>
+  <section class="account-box" aria-label="Auto-Save and Backup">
+    <div class="account-head">
+      <div>
+        <h2 data-i18n="saveTitle">Автосохранение и перенос</h2>
+        <p class="sub-line" data-i18n="saveHint">Все изменения автоматически сохраняются в вашем браузере и cookie. Чтобы открыть свой прогресс на другом устройстве — скопируйте личную ссылку или скачайте JSON.</p>
+      </div>
+      <div id="syncBadge" class="sync-badge" data-i18n="autoSaved">✓ Автосохранение</div>
+    </div>
+
+    <div class="backup-btns">
+      <button type="button" id="btnCopyLink" class="btn-gold" data-i18n="btnCopyLink">Скопировать личную ссылку</button>
       <button type="button" id="download" data-i18n="btnDownload">Скачать JSON</button>
       <label class="file"><span data-i18n="btnImport">Открыть JSON</span><input id="import" type="file" accept=".json,application/json"></label>
     </div>
+
     <p id="status" role="status"></p>
     <p id="local" role="status"></p>
   </section>
-
-  <details>
-    <summary data-i18n="archiveSummary">Архив участников</summary>
-    <label><span data-i18n="lblAdminKey">Ключ администратора</span>
-      <input id="key" type="password" autocomplete="off">
-    </label>
-    <button type="button" id="load" data-i18n="btnLoadArchive">Открыть архив</button>
-    <div id="archive"></div>
-    <button type="button" hidden id="more" data-i18n="btnMore">Показать ещё</button>
-    <p id="archiveStatus" role="status"></p>
-  </details>
 
   <footer data-i18n="footer">Расчёт предполагает реинвестирование. Доход не гарантирован. В бинарных опционах возможна потеря всего депозита.</footer>
 </main>

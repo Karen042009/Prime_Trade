@@ -467,6 +467,90 @@ button:disabled{opacity:.48;cursor:not-allowed}
 p:empty{display:none}
 [aria-invalid=true]{border-color:#fa977d!important}
 .sign{padding:6px 8px}
+
+/* Google Account & Cloud Sync */
+.account-box{border-color:rgba(255,255,255,.16)}
+.account-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:14px;
+}
+.sync-badge{
+  font-size:12px;
+  font-weight:700;
+  padding:5px 11px;
+  border-radius:999px;
+  background:rgba(59,227,149,.14);
+  border:1px solid rgba(59,227,149,.4);
+  color:var(--green);
+  white-space:nowrap;
+}
+.sync-badge.is-busy{
+  background:rgba(242,196,100,.14);
+  border-color:var(--line-gold);
+  color:var(--gold-bright);
+}
+.sync-badge.is-err{
+  background:rgba(255,107,107,.14);
+  border-color:rgba(255,107,107,.45);
+  color:var(--red);
+}
+.auth-row,.user-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.auth-row[hidden],.user-row[hidden]{display:none}
+.btn-google{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  background:#ffffff;
+  color:#1f2937;
+  border:1px solid rgba(255,255,255,.9);
+  border-radius:10px;
+  padding:10px 16px;
+  font:700 14px/1.1 system-ui,sans-serif;
+  cursor:pointer;
+  box-shadow:0 6px 20px rgba(0,0,0,.32);
+  transition:filter .15s, transform .1s;
+}
+.btn-google:hover:not(:disabled){filter:brightness(.95);border-color:#fff}
+.btn-google:active:not(:disabled){transform:scale(.99)}
+.backup-btns{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.user-info{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  min-width:0;
+}
+.user-avatar{
+  width:38px;
+  height:38px;
+  border-radius:999px;
+  border:1px solid var(--line-gold);
+  object-fit:cover;
+  background:#151d2e;
+  flex-shrink:0;
+}
+.user-info strong{display:block;font-size:14.5px;color:#fff;line-height:1.2}
+.user-info small{display:block;font-size:12px;color:var(--muted)}
+.btn-logout{
+  background:rgba(255,107,107,.14);
+  border-color:rgba(255,107,107,.38);
+  color:#ffb4b4;
+}
+.btn-logout:hover{border-color:var(--red);color:#fff}
 .row-clear{
   padding:5px 7px;
   margin-left:4px;
