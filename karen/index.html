@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Prime Trade — калькулятор Pocket Option с 3 догонами (×2.1, 92%) и дневником на 30 дней.">
+<link rel="icon" type="image/png" href="/assets/prime-trade.png">
+<title>Prime Trade — Калькулятор Pocket Option</title>
+<link rel="stylesheet" href="/karen/style.css">
+<script type="module" src="/karen/app.js"></script>
+</head>
+<body>
+<div class="bg-art" aria-hidden="true"></div>
+<main>
+  <header class="head">
+    <div class="head-top">
+      <h1>Prime Trade</h1>
+      <div class="head-right">
+        <div class="day-nav" aria-label="Выбор дня">
+          <button type="button" id="navPrevDay" class="nav-arrow" aria-label="Предыдущий день">‹</button>
+          <select id="daySelect" class="day-select" aria-label="Активный день"></select>
+          <button type="button" id="navNextDay" class="nav-arrow" aria-label="Следующий день">›</button>
+        </div>
+        <div class="lang-wrap" id="langWrap">
+          <button type="button" id="langBtn" class="lang-btn" aria-haspopup="listbox" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            <span id="langCurrent">Русский</span>
+            <svg class="lang-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div id="langMenu" class="lang-menu" role="listbox" hidden></div>
+        </div>
+      </div>
+    </div>
+    <p id="subtitleText">Калькулятор Pocket Option · Вход + 3 догона (×2.1 · 92%) и план на 30 дней</p>
+  </header>
+
+  <section aria-label="Расчёт">
+    <div class="controls">
+      <label><span data-i18n="lblAmount">Начальная сумма, $</span>
+        <input id="amount" type="number" min=".01" max="1000000000" step=".01" value="100" required>
+      </label>
+      <label><span data-i18n="lblRate">Цель в день, %</span>
+        <input id="rate" type="number" min="0" max="1000" step="any" value="3" required>
+      </label>
+      <label><span data-i18n="lblBaseStake">Базовая ставка, $</span>
+        <input id="baseStake" type="number" min=".01" max="1000000000" step=".01" value="2" required>
+      </label>
+      <label><span data-i18n="lblPayout">Выплата, %</span>
+        <input id="payout" type="number" min="1" max="100" step="1" value="92" required>
+      </label>
+      <label><span data-i18n="lblMult">Множитель догона</span>
+        <input id="mult" type="number" min="1.1" max="10" step="0.1" value="2.1" required>
+      </label>
+    </div>
+
+    <div class="summary">
+      <div><span data-i18n="kpiBalance">Фактический баланс</span><strong id="current">$100.00</strong><small id="currentPct">0.00%</small></div>
+      <div><span data-i18n="kpiProfit">Фактический итог</span><strong id="profit">$0.00</strong><small id="plusMinusSub">+$0.00 / −$0.00</small></div>
+      <div><span id="goalDayLabel">Цель на День 1</span><strong id="dayTarget" class="gold">+$3.00</strong><small id="dayTargetLeft">Осталось +$3.00</small></div>
+      <div><span data-i18n="kpiPlan30">План на 30-й день</span><strong id="finish">$242.73</strong><small id="finishSub">+$142.73</small></div>
+    </div>
+  </section>
+
+  <section class="dagon-box" aria-label="Калькулятор догонов Pocket Option">
+    <div class="dagon-head">
+      <div class="dagon-head-row">
+        <h2 id="dagonHeading">Pocket Option · Вход + 3 догона (День 1)</h2>
+        <button type="button" id="fitStake" class="btn-chip" data-i18n="fitStake">Ставка под баланс</button>
+      </div>
+      <p class="sub-line" id="dagonSub"></p>
+    </div>
+
+    <div class="ladder" id="ladder" aria-label="Сетка догонов"></div>
+
+    <div class="dagon-meta">
+      <span id="chainTotal"></span>
+      <span id="seriesStatus"></span>
+    </div>
+
+    <div class="trade-buttons">
+      <button type="button" id="btnWin" class="btn-win">
+        <span data-i18n="btnWin">+ ПЛЮС</span>
+        <small id="winAmount">+$1.84 (92%)</small>
+      </button>
+      <button type="button" id="btnLoss" class="btn-loss">
+        <span data-i18n="btnLoss">− МИНУС</span>
+        <small id="lossAmount">−$2.00 → Догон 1</small>
+      </button>
+    </div>
+
+    <div class="trade-tools">
+      <button type="button" id="btnPrevDay" data-i18n="btnPrevDay">← Назад</button>
+      <button type="button" id="btnUndo" disabled data-i18n="btnUndo">Отменить ход</button>
+      <button type="button" id="btnResetStep" data-i18n="btnResetStep">Сбросить догон</button>
+      <button type="button" id="btnClearDay" data-i18n="btnClearDay">Очистить день</button>
+      <button type="button" id="btnFinishDay" class="btn-gold">Завершить День 1 →</button>
+    </div>
+
+    <div class="session-bar">
+      <span><span data-i18n="dayTradesLbl">Сделки дня:</span> <strong id="dayWL">0 + / 0 −</strong></span>
+      <span><span data-i18n="dayResultLbl">Итог дня:</span> <strong id="dayResult">$0.00</strong></span>
+      <span id="dayAdvice" class="advice"></span>
+    </div>
+  </section>
+
+  <section aria-label="Дневник на 30 дней">
+    <div class="section-title">
+      <h2 data-i18n="journalTitle">Дневник на 30 дней</h2>
+      <span id="progress">Отмечено: 0 / 30</span>
+    </div>
+    <p data-i18n="journalHint">Поставьте галочку на завершённом дне — калькулятор автоматически перейдёт к следующему дню. Снимите галочку или нажмите ✕, чтобы спокойно вернуться назад и очистить любой день.</p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="thDay">День</th>
+            <th data-i18n="thTarget">Цель</th>
+            <th data-i18n="thResult">Результат, $</th>
+            <th data-i18n="thBalance">Баланс по плану</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-i18n="saveTitle">Сохранить результаты</h2>
+    <p data-i18n="saveHint">Отправьте текущую версию дневника в общий архив для администратора.</p>
+    <label><span data-i18n="lblName">Имя участника</span>
+      <input id="name" maxlength="60" autocomplete="nickname">
+    </label>
+    <div class="actions">
+      <button type="button" id="save" data-i18n="btnSave">Сохранить в архив</button>
+      <button type="button" id="download" data-i18n="btnDownload">Скачать JSON</button>
+      <label class="file"><span data-i18n="btnImport">Открыть JSON</span><input id="import" type="file" accept=".json,application/json"></label>
+    </div>
+    <p id="status" role="status"></p>
+    <p id="local" role="status"></p>
+  </section>
+
+  <details>
+    <summary data-i18n="archiveSummary">Архив участников</summary>
+    <label><span data-i18n="lblAdminKey">Ключ администратора</span>
+      <input id="key" type="password" autocomplete="off">
+    </label>
+    <button type="button" id="load" data-i18n="btnLoadArchive">Открыть архив</button>
+    <div id="archive"></div>
+    <button type="button" hidden id="more" data-i18n="btnMore">Показать ещё</button>
+    <p id="archiveStatus" role="status"></p>
+  </details>
+
+  <footer data-i18n="footer">Расчёт предполагает реинвестирование. Доход не гарантирован. В бинарных опционах возможна потеря всего депозита.</footer>
+</main>
+</body>
+</html>

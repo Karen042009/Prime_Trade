@@ -3,6 +3,18 @@
   "framework": null,
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/Karen",
+      "destination": "/karen",
+      "permanent": false
+    },
+    {
+      "source": "/Karen/",
+      "destination": "/karen",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
