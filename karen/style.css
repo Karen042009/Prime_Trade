@@ -22,17 +22,13 @@ body{
   background:#07080c;
 }
 
-/* Full-screen crisp HD 16:9 background framed so Lion (left) & Bull/Bear (right) stay visible around the cards */
+/* Full-screen crisp HD 16:9 background (Lion on far left, Bull & Bear on far right, clean center) */
 .bg-art{
   position:fixed;
   inset:0;
   z-index:0;
   pointer-events:none;
-  background-color:#07080c;
-  background-image:url("/assets/prime-trade-bg.jpg");
-  background-repeat:no-repeat;
-  background-position:center 38%;
-  background-size:max(146vw, 250vh) auto;
+  background:#07080c url("/assets/prime-trade-bg.jpg") center center / cover no-repeat;
   transform:translateZ(0);
 }
 .bg-art::after{
@@ -569,18 +565,6 @@ p:empty{display:none}
 .row-clear:hover{color:var(--red);border-color:rgba(255,107,107,.45);background:rgba(255,107,107,.12)}
 td:nth-child(3){white-space:nowrap}
 
-@media(max-width:1440px){
-  .bg-art{
-    background-position:center 38%;
-    background-size:max(156vw, 240vh) auto;
-  }
-}
-@media(max-width:1024px){
-  .bg-art{
-    background-position:center center;
-    background-size:cover;
-  }
-}
 @media(max-width:700px){
   .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
   .summary{grid-template-columns:repeat(2,minmax(0,1fr))}
